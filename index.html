@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Providing Good Customer Feedback — Drag & Drop Quiz</title>
+  <style>
+    :root{
+      /* Brand palette used across your activities */
+      --pink:#e72582;      /* primary accent */
+      --grey:#abb5bf;      /* muted */
+      --navy:#1f2a52;      /* headings */
+      --cyan:#00bec7;      /* secondary accent */
+      --light:#d2f0f0;     /* soft background */
+      --deep:#2e4d6b;      /* deep blue */
+      --ok:#19a974;        /* correct */
+      --bad:#e63946;       /* incorrect */
+      --card:#ffffff;      /* card/bg */
+      --border:#e2e8f0;    /* borders */
+      --shadow:0 8px 22px rgba(16,24,40,.12);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:linear-gradient(180deg, var(--light), #f6f9fb 60%);
+      color:var(--navy);
+    }
+    .container{max-width:1100px; margin:24px auto; padding:16px}
+    h1{margin:0 0 8px; font-weight:800}
+    p.lede{margin:0 0 16px; color:#344256}
+
+    .panel{
+      background:var(--card); border:1px solid var(--border);
+      border-radius:var(--radius); box-shadow:var(--shadow);
+      padding:16px; margin:16px 0;
+    }
+
+    .controls{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .btn{appearance:none; border:1px solid var(--deep); background:var(--navy); color:#fff; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer}
+    .btn.secondary{background:#fff; color:var(--navy)}
+    .btn.ghost{background:#fff; border-color:var(--grey); color:var(--deep)}
+    .btn:focus{outline:2px solid var(--pink); outline-offset:2px}
+
+    .grid{
+      display:grid; gap:16px; margin-top:8px;
+      grid-template-columns: 1fr; /* responsive: 1 col on small */
+    }
+    @media (min-width:920px){ .grid{ grid-template-columns: repeat(4, 1fr); } }
+
+    .zone{
+      min-height:240px; background:#fff; border:2px dashed var(--grey);
+      border-radius:var(--radius); padding:12px; position:relative; overflow:auto;
+    }
+    .zone[data-target]{border-style:solid}
+    .zone h3{margin:4px 8px 8px; font-size:16px; display:flex; align-items:center; gap:8px}
+    .zone .hint{position:absolute; inset:auto 8px 8px 8px; pointer-events:none; color:#7a8aa1; font-size:12px}
+
+    .bank{background:linear-gradient(0deg,#fff, #f8fbfd);}
+
+    .chip{display:inline-flex; align-items:flex-start; gap:8px; background:#fff; border:1.5px solid var(--border);
+      border-radius:14px; padding:10px 12px; margin:8px; cursor:grab; user-select:none; box-shadow:0 2px 10px rgba(4,21,41,.06);
+    }
+    .chip:focus{outline:2px solid var(--cyan); outline-offset:2px}
+    .chip.dragging{opacity:0.7; border-color:var(--cyan)}
+
+    .tag{font-size:10px; font-weight:800; letter-spacing:.02em; border:1px solid var(--grey); color:var(--deep); border-radius:999px; padding:2px 6px}
+
+    .zone.highlight{ box-shadow:inset 0 0 0 2px var(--cyan); }
+    .correct{ border-color:var(--ok) !important; }
+    .incorrect{ border-color:var(--bad) !important; }
+
+    .score{font-weight:800}
+    .sr{position:absolute; left:-9999px}
+
+    .legend{display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:#4a5a70}
+    .legend span{display:inline-flex; align-items:center; gap:6px}
+    .dot{width:10px; height:10px; border-radius:999px; display:inline-block}
+
+    .footnote{font-size:12px; color:#516276; margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Providing Good Customer Feedback — Sort the Pieces</h1>
+    <p class="lede">Drag each feedback snippet into the correct category. A strong feedback message usually has three parts: <strong>Behaviour</strong> (what you observed), <strong>Impact</strong> (why it matters), and a clear <strong>Next step</strong> (what to do). Use the buttons to check, reset, or reveal answers. Tip: you can also select a card and press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> to send it to a category.</p>
+
+    <div class="panel controls" role="group" aria-label="quiz controls">
+      <button class="btn" id="checkBtn">Check answers</button>
+      <button class="btn secondary" id="resetBtn">Reset</button>
+      <button class="btn ghost" id="revealBtn" aria-pressed="false">Show answers</button>
+      <div class="legend" aria-hidden="true">
+        <span><span class="dot" style="background:var(--ok)"></span> correct</span>
+        <span><span class="dot" style="background:var(--bad)"></span> incorrect</span>
+      </div>
+      <div class="score" id="scoreBox" aria-live="polite"></div>
+    </div>
+
+    <div class="grid">
+      <section class="zone bank" id="bank" aria-label="Card bank (unplaced items)" tabindex="0">
+        <h3>Card bank</h3>
+        <div class="hint">Pick up a card and drop it into a category below.</div>
+      </section>
+
+      <section class="zone" data-target="behaviour" id="behaviour" aria-label="Category: Behaviour (what you observed)" tabindex="0">
+        <h3>1) Behaviour <span class="tag">what happened</span></h3>
+        <div class="hint">Examples: what the customer rep said/did; what you observed.</div>
+      </section>
+
+      <section class="zone" data-target="impact" id="impact" aria-label="Category: Impact (why it matters)" tabindex="0">
+        <h3>2) Impact <span class="tag">why it matters</span></h3>
+        <div class="hint">Examples: effect on the customer, team, time, quality, cost.</div>
+      </section>
+
+      <section class="zone" data-target="next" id="next" aria-label="Category: Next step (what to do)" tabindex="0">
+        <h3>3) Next step <span class="tag">what to do</span></h3>
+        <div class="hint">Examples: a specific behaviour to try on the next interaction.</div>
+      </section>
+    </div>
+
+    <div class="panel footnote">
+      <strong>Learning tip:</strong> A handy pattern is <em>SBI + N</em> — <strong>Situation/Behaviour</strong>, <strong>Impact</strong>, and <strong>Next step</strong>. Keep it specific, respectful, and actionable.
+    </div>
+
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    /* -------------------------- Data -------------------------- */
+    const ITEMS = [
+      // Behaviour (what you observed)
+      { text: "On yesterday’s 3 pm call, you spoke over the customer twice while they were explaining the issue.", answer: "behaviour" },
+      { text: "In your last email, the subject line didn’t mention the order number.", answer: "behaviour" },
+      { text: "During the return request, you used the phrase ‘that’s our policy’ without offering options.", answer: "behaviour" },
+      { text: "When the customer asked about delivery, you paused to check the tracking tool before replying.", answer: "behaviour" },
+
+      // Impact (why it matters)
+      { text: "That made the customer feel unheard and extended the call by a few minutes.", answer: "impact" },
+      { text: "It meant our warehouse team couldn’t quickly find the case, slowing the resolution.", answer: "impact" },
+      { text: "That reduced the customer’s confidence that we wanted to help.", answer: "impact" },
+      { text: "This helped you give an accurate ETA and reduced a potential follow-up call.", answer: "impact" },
+
+      // Next step (what to do)
+      { text: "After a customer finishes speaking, count a two‑second pause before responding.", answer: "next" },
+      { text: "Include the order number in email subjects, e.g., ‘Order #84721 — Delivery update’.", answer: "next" },
+      { text: "Offer two alternatives before citing policy, e.g., refund or replacement where appropriate.", answer: "next" },
+      { text: "Keep the tracking page open during calls so you can confirm ETAs on the spot.", answer: "next" }
+    ];
+
+    /* ----------------------- Utilities ------------------------ */
+    const bank = document.getElementById('bank');
+    const zones = Array.from(document.querySelectorAll('.zone'));
+    const dropZones = zones.filter(z => z.dataset.target);
+    const scoreBox = document.getElementById('scoreBox');
+    const live = document.getElementById('live');
+    const checkBtn = document.getElementById('checkBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const revealBtn = document.getElementById('revealBtn');
+
+    function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } return arr }
+
+    function createCard(item, idx){
+      const el = document.createElement('div');
+      el.className = 'chip';
+      el.setAttribute('draggable','true');
+      el.setAttribute('tabindex','0');
+      el.setAttribute('role','button');
+      el.setAttribute('aria-label', item.text + ' (move to a category)');
+      el.dataset.answer = item.answer; // correct bucket
+      el.dataset.id = idx;
+      el.innerHTML = `<span class="tag">card</span> <span>${item.text}</span>`;
+      // Drag events
+      el.addEventListener('dragstart', (e)=>{
+        el.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', el.dataset.id);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragend', ()=>{ el.classList.remove('dragging') });
+      // Click-to-select + click zone to place
+      el.addEventListener('click', ()=>{
+        document.querySelectorAll('.chip.selected').forEach(c=>c.classList.remove('selected'));
+        el.classList.add('selected');
+        live.textContent = 'Card selected. Click a category to place, or press 1, 2, or 3.';
+      });
+      el.addEventListener('keydown', (e)=>{
+        // Keyboard shortcuts: 1=behaviour, 2=impact, 3=next; R=return to bank
+        const key = e.key;
+        const map = { '1':'behaviour', '2':'impact', '3':'next', 'r':'bank', 'R':'bank' };
+        if(map[key]){
+          placeCard(el, map[key]);
+          e.preventDefault();
+        }
+      });
+      return el;
+    }
+
+    function placeCard(card, target){
+      let zone = target==='bank' ? bank : document.querySelector(`[data-target="${target}"]`);
+      zone.appendChild(card);
+      card.classList.remove('selected','correct','incorrect');
+      // Update live region
+      const zoneName = target==='bank' ? 'Card bank' : zone.getAttribute('aria-label');
+      live.textContent = 'Moved card to ' + zoneName + '.';
+      updateScore(false);
+    }
+
+    function updateScore(showColours){
+      // Compute how many are placed correctly (only if not in bank)
+      const total = ITEMS.length;
+      let placed = 0, correct = 0;
+      document.querySelectorAll('.chip').forEach(ch=>{
+        const parent = ch.parentElement;
+        const inBank = parent.id==='bank';
+        if(!inBank){
+          placed++;
+          const isCorrect = parent.dataset.target === ch.dataset.answer;
+          if(showColours){
+            ch.classList.toggle('correct', isCorrect);
+            ch.classList.toggle('incorrect', !isCorrect);
+          }
+          if(isCorrect) correct++;
+        }else if(showColours){
+          ch.classList.remove('correct','incorrect');
+        }
+      });
+      const msg = placed===0 ? 'No cards placed yet.' : `${correct}/${placed} correct so far`;
+      scoreBox.textContent = msg + (placed<total ? ` — ${total-placed} still in bank` : '');
+    }
+
+    function resetAll(){
+      revealBtn.setAttribute('aria-pressed','false');
+      revealBtn.textContent = 'Show answers';
+      bank.querySelector('.hint').style.display = '';
+      document.querySelectorAll('.chip').forEach(ch=> bank.appendChild(ch));
+      document.querySelectorAll('.chip').forEach(ch=> ch.classList.remove('correct','incorrect','selected'));
+      updateScore(false);
+    }
+
+    function revealAnswers(show){
+      if(show){
+        document.querySelectorAll('.chip').forEach(ch=>{
+          placeCard(ch, ch.dataset.answer);
+        });
+        updateScore(true);
+        revealBtn.textContent = 'Hide answers';
+        revealBtn.setAttribute('aria-pressed','true');
+      }else{
+        resetAll();
+      }
+    }
+
+    /* --------------------- Drag & Drop zones ------------------- */
+    zones.forEach(zone=>{
+      zone.addEventListener('dragover', (e)=>{ e.preventDefault(); zone.classList.add('highlight'); });
+      zone.addEventListener('dragleave', ()=> zone.classList.remove('highlight'));
+      zone.addEventListener('drop', (e)=>{
+        e.preventDefault(); zone.classList.remove('highlight');
+        const id = e.dataTransfer.getData('text/plain');
+        const card = document.querySelector(`.chip[data-id="${id}"]`);
+        // If dropping into the bank, allow (bank has no data-target)
+        if(zone.dataset.target){ placeCard(card, zone.dataset.target); }
+        else { placeCard(card, 'bank'); }
+      });
+      // Click-to-place selected card
+      zone.addEventListener('click', ()=>{
+        const selected = document.querySelector('.chip.selected');
+        if(selected){
+          const target = zone.dataset.target || 'bank';
+          placeCard(selected, target);
+        }
+      });
+    });
+
+    /* --------------------- Wire up buttons --------------------- */
+    checkBtn.addEventListener('click', ()=>{ updateScore(true); live.textContent = 'Checked answers.'; });
+    resetBtn.addEventListener('click', ()=>{ resetAll(); live.textContent = 'Reset activity. Cards returned to bank.'; });
+    revealBtn.addEventListener('click', ()=>{
+      const pressed = revealBtn.getAttribute('aria-pressed') === 'true';
+      revealAnswers(!pressed);
+    });
+
+    /* ----------------------- Initialise ------------------------ */
+    function init(){
+      // Populate cards into bank in random order
+      const shuffled = shuffle(ITEMS.map((x,i)=>({ ...x, _i:i })));
+      shuffled.forEach((item, idx)=> bank.appendChild(createCard(item, idx)));
+      updateScore(false);
+    }
+    init();
+  </script>
+</body>
+</html>
